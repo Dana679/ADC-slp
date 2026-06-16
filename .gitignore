@@ -1,0 +1,7 @@
+.idea/
+cmake-build-debug/
+*.exe
+results.txt
+temp_backup/
+build_git.ps1
+
