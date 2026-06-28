@@ -43,5 +43,37 @@ IoStatus io_load_file(const char *path,
         fclose(fp);
         return IO_ERR_EMPTY;
     }
+
+    /* malloc the array using the count from the header */
+    uint32_t n = header.record_count;
+    ADCSample *samples = malloc((size_t)n * sizeof(ADCSample));
+    if (samples == NULL) {
+        fclose(fp);
+        return IO_ERR_ALLOC;
+    }
+
+    /* read each 16 byte record into a packed RawRecord, then copy into my
+       ADCSample. voltage stays 0 for now, i work it out later */
+    for (uint32_t i = 0; i < n; ++i) {
+        RawRecord raw;
+        if (fread(&raw, sizeof(RawRecord), 1, fp) != 1) {
+            free(samples);   /* file ended early - clean up first */
+            fclose(fp);
+            return IO_ERR_TRUNCATED;
+        }
+        samples[i].timestamp       = raw.timestamp;
+        samples[i].channel_id      = raw.channel_id;
+        samples[i].raw_value       = raw.raw_value;
+        samples[i].voltage         = 0.0f;
+        samples[i].temperature     = raw.temperature;
+        samples[i].status_flags    = raw.status_flags;
+        samples[i].sequence_number = raw.sequence_number;
+    }
+
+    fclose(fp);
+
+    *out_samples = samples;   /* caller owns this now, has to free it */
+    *out_count   = n;
+    if (out_header) *out_header = header;
     return IO_OK;
 }
