@@ -62,3 +62,35 @@ void adc_compute_channel_stats(const ADCSample *samples, uint32_t count,
         stats[ch].max_voltage        = stats_max(buf, n);
         stats[ch].std_voltage        = stats_std_dev(buf, n);
         stats[ch].overvoltage_count  = over;
+        stats[ch].undervoltage_count = under;
+        stats[ch].sensor_fault_count = sensor;
+        stats[ch].oor_count          = oor;
+    }
+
+    free(buf);   /* done with the temp buffer */
+}
+
+/* check the sequence numbers go up by 1 each time.
+   if not it means a record got lost or came out of order.
+   returns how many gaps were found and fills the gaps array */
+uint32_t adc_check_integrity(const ADCSample *samples, uint32_t count,
+                             SequenceGap *gaps, int max_gaps)
+{
+    uint32_t gap_count = 0;
+    if (count < 2 || gaps == NULL) return 0;
+
+    for (uint32_t i = 1; i < count; ++i) {
+        uint32_t prev = samples[i - 1].sequence_number;
+        uint32_t curr = samples[i].sequence_number;
+        if (curr != prev + 1) {
+            if (gap_count < (uint32_t)max_gaps) {
+                gaps[gap_count].expected_seq = prev + 1;
+                gaps[gap_count].found_seq    = curr;
+                gaps[gap_count].gap_size     = curr - (prev + 1);
+                gaps[gap_count].timestamp    = samples[i].timestamp;
+                gap_count++;
+            }
+        }
+    }
+    return gap_count;
+}
