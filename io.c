@@ -77,3 +77,56 @@ IoStatus io_load_file(const char *path,
     if (out_header) *out_header = header;
     return IO_OK;
 }
+
+int io_write_results(const char *path,
+                     const FileHeader *header,
+                     const ChannelStats stats[ADC_CHANNELS],
+                     const SequenceGap *gaps,
+                     uint32_t gap_count)
+{
+    FILE *fp = fopen(path, "w");
+    if (fp == NULL) return 1;
+
+    fprintf(fp, "ADC Sensor Log - Results\n");
+    fprintf(fp, "========================\n\n");
+
+    fprintf(fp, "Header\n");
+    fprintf(fp, "  version      : %u\n", header->version);
+    fprintf(fp, "  channels     : %u\n", header->channel_count);
+    fprintf(fp, "  records      : %u\n", header->record_count);
+    fprintf(fp, "  sample rate  : %u Hz\n\n", header->sample_rate_hz);
+
+    fprintf(fp, "Per channel stats (volts)\n");
+    fprintf(fp, "  CH  samples     mean      min      max   stddev\n");
+    for (int c = 0; c < ADC_CHANNELS; ++c) {
+        fprintf(fp, "  %d   %6u  %7.4f  %7.4f  %7.4f  %7.4f\n",
+                c, stats[c].count, stats[c].mean_voltage, stats[c].min_voltage,
+                stats[c].max_voltage, stats[c].std_voltage);
+    }
+    fprintf(fp, "\n");
+
+    fprintf(fp, "Fault Counts\n");
+    fprintf(fp, "  CH  Overvoltage  Undervoltage  Sensor Fault  Out of Range\n");
+    for (int c = 0; c < ADC_CHANNELS; ++c) {
+        fprintf(fp, "  %d   %11u  %12u  %12u  %12u\n",
+                c, stats[c].overvoltage_count, stats[c].undervoltage_count,
+                stats[c].sensor_fault_count, stats[c].oor_count);
+    }
+    fprintf(fp, "\n");
+
+    fprintf(fp, "Sequence check\n");
+    if (gap_count == 0) {
+        fprintf(fp, "  all good, no gaps\n");
+    } else {
+        fprintf(fp, "  found %u problem(s)\n", gap_count);
+        fprintf(fp, "  Expected Seq    Found Seq    Missing    At Time(s)\n");
+        for (uint32_t i = 0; i < gap_count; ++i) {
+            fprintf(fp, "  %12u  %11u  %9u  %12.4f\n",
+                    gaps[i].expected_seq, gaps[i].found_seq,
+                    gaps[i].gap_size, gaps[i].timestamp);
+        }
+    }
+
+    fclose(fp);
+    return 0;
+}

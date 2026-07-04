@@ -25,4 +25,11 @@ IoStatus io_load_file(const char *path,
 
 const char *io_status_message(IoStatus status);   /* text for an error code */
 
+/* writes results.txt. returns 0 if ok, non-zero if the file wouldnt open */
+int io_write_results(const char *path,
+                     const FileHeader *header,
+                     const ChannelStats stats[ADC_CHANNELS],
+                     const SequenceGap *gaps,
+                     uint32_t gap_count);
+
 #endif
